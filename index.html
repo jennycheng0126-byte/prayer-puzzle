@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="把馬太福音6:6的經文字塊依序排好的拼圖小遊戲，放錯位置的字塊不會放入，可先朗讀一遍經文，並以計時記錄完成時間。">
+<style>[hidden]{display:none!important}img{max-width:100%}:root{color-scheme:light}</style>
+<title>屋內禱告拼圖</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700&display=swap">
+<style>
+/* Layout: one narrow column. The answer "room" is dark and warms with amber light as pieces are placed (--lit 0..1). */
+@property --lit { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+:root {
+  --bg: #E7EBF2;
+  --surface: #F4F6FA;
+  --ink: #18203A;
+  --muted: #566079;
+  --line: #C3CBDA;
+  --accent: #98520E;
+  --glow: 255 176 72;
+  --room: #DCE2EE;
+  --chip: #FFFFFF;
+  --chip-line: #B4BDCF;
+  --bad: #B3261E;
+  --serif: 'Noto Serif TC', 'Songti TC', 'PMingLiU', 'Source Han Serif TC', serif;
+  --sans: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', 'Source Han Sans TC', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0B101C;
+    --surface: #131A2B;
+    --ink: #ECE8DE;
+    --muted: #98A1B7;
+    --line: #27304A;
+    --accent: #F2B25C;
+    --room: #090D17;
+    --chip: #1C2540;
+    --chip-line: #3A4562;
+    --bad: #FF8F85;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0B101C;
+  --surface: #131A2B;
+  --ink: #ECE8DE;
+  --muted: #98A1B7;
+  --line: #27304A;
+  --accent: #F2B25C;
+  --room: #090D17;
+  --chip: #1C2540;
+  --chip-line: #3A4562;
+  --bad: #FF8F85;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+  padding-block: 0 32px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  z-index: 10;
+}
+main { max-width: 640px; margin-inline: auto; }
+
+.top {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 5;
+  background: var(--bg);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  padding-block: 14px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.ref { margin: 0; font-size: .8125rem; letter-spacing: .12em; color: var(--accent); font-weight: 500; }
+h1 { margin: 2px 0 0; font: 700 1.375rem/1.25 var(--serif); letter-spacing: .04em; text-wrap: balance; }
+.clock { text-align: right; flex: none; }
+#time { display: block; font: 500 1.75rem/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+#best { display: block; margin-top: 4px; font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.levels { display: flex; gap: 8px; margin-block: 16px 14px; }
+.level {
+  flex: 1; min-width: 0; min-height: 52px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); color: var(--ink);
+  font-family: var(--sans); cursor: pointer; touch-action: manipulation;
+}
+.level .lv-name { font-size: 1rem; font-weight: 500; line-height: 1.3; }
+.level .lv-n { font-size: .75rem; color: var(--muted); line-height: 1.3; }
+.level[aria-checked="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+}
+.level[aria-checked="true"] .lv-name { font-weight: 700; }
+.level:focus-visible, .btn:focus-visible, .chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.listen { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.listen .btn { flex: none; }
+.btn[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
+.select {
+  flex: 1 1 180px; min-width: 0; min-height: 48px; padding: 0 12px;
+  border: 1px solid var(--chip-line); border-radius: 10px;
+  background: var(--surface); color: var(--ink);
+  font: 400 .9375rem/1.2 var(--sans);
+}
+.select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.speak-note { margin: -4px 0 12px; font-size: .8125rem; color: var(--muted); }
+
+.room {
+  --lit: 0;
+  border: 1px solid var(--line);
+  border-color: color-mix(in srgb, var(--accent) calc(var(--lit) * 100%), var(--line));
+  border-radius: 16px;
+  padding: 14px 14px 18px;
+  min-height: 168px;
+  background:
+    radial-gradient(120% 100% at 50% 0%, rgb(var(--glow) / calc(var(--lit) * .32)), transparent 72%),
+    var(--room);
+  transition: --lit .6s ease;
+}
+.room-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+h2 { margin: 0; font-size: .8125rem; letter-spacing: .14em; color: var(--muted); font-weight: 500; }
+.count { font-size: .8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.line, .chips { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
+.line { min-height: 56px; }
+.empty { margin: 0; align-self: center; color: var(--muted); font-size: .9375rem; }
+
+.chip {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 48px; padding: 0 14px;
+  border: 1px solid var(--chip-line); border-radius: 10px;
+  background: var(--chip); color: var(--ink);
+  font: 500 1.1875rem/1 var(--serif);
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.chip:active { transform: translateY(1px); }
+.room .chip {
+  background: color-mix(in srgb, var(--accent) 13%, var(--chip));
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--chip-line));
+}
+.chip:disabled { color: var(--ink); cursor: default; }
+.chip.wrong { border: 1px dashed var(--bad); color: var(--bad); }
+.chip.reject { border: 1px solid var(--bad); color: var(--bad); animation: shake .35s; }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.chip.ghost { background: transparent; border: 1px dashed var(--line); color: transparent; cursor: default; pointer-events: none; }
+[data-level="char"] .chip { min-width: 46px; padding: 0 8px; }
+@media (hover: hover) {
+  .chip:not(:disabled):hover { border-color: var(--accent); }
+  .level:hover, .btn:not(:disabled):hover { border-color: var(--accent); }
+}
+
+.pool-wrap { margin-top: 24px; }
+.pool-wrap h2 { margin-bottom: 10px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.btn {
+  min-height: 48px; padding: 0 18px;
+  border: 1px solid var(--chip-line); border-radius: 10px;
+  background: var(--surface); color: var(--ink);
+  font: 500 1rem/1 var(--sans); cursor: pointer; touch-action: manipulation;
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
+.btn:disabled { opacity: .45; cursor: default; }
+.msg { min-height: 1.5em; margin: 12px 0 0; font-size: .9375rem; color: var(--bad); }
+
+.done {
+  margin-top: 18px; padding: 18px;
+  border: 1px solid var(--accent); border-radius: 16px;
+  background: var(--surface);
+}
+.done-label { margin: 0; font-size: .8125rem; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+.done-time { margin: 4px 0 0; font: 700 2.5rem/1.2 var(--serif); font-variant-numeric: tabular-nums; }
+.done-note { margin: 4px 0 0; color: var(--muted); }
+.done .actions { margin-top: 16px; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+
+<main id="game" data-level="clause">
+  <header class="top">
+    <div>
+      <p class="ref">馬太福音 6:6</p>
+      <h1>屋內禱告拼圖</h1>
+    </div>
+    <div class="clock" role="timer">
+      <span id="time">00:00.0</span>
+      <span id="best">最佳 —</span>
+    </div>
+  </header>
+
+  <div class="levels" id="levels" role="radiogroup" aria-label="難度"></div>
+
+  <div class="listen">
+    <button type="button" class="btn" id="speak" aria-pressed="false">聽一遍經文</button>
+    <select class="select" id="voice" aria-label="朗讀聲音" hidden></select>
+  </div>
+  <p class="speak-note" id="speakNote" hidden></p>
+
+  <section class="room" id="room" aria-labelledby="roomLabel">
+    <div class="room-head">
+      <h2 id="roomLabel">屋內</h2>
+      <span class="count" id="count">0 / 0</span>
+    </div>
+    <div class="line" id="answer" aria-live="polite"></div>
+  </section>
+
+  <p class="msg" id="msg" role="status"></p>
+
+  <section class="done" id="done" hidden aria-live="polite">
+    <p class="done-label">完成</p>
+    <p class="done-time" id="doneTime">00:00.0</p>
+    <p class="done-note" id="doneNote"></p>
+    <div class="actions">
+      <button type="button" class="btn primary" id="again">再玩一次</button>
+      <button type="button" class="btn" id="next" hidden>下一個難度</button>
+    </div>
+  </section>
+
+  <section class="pool-wrap" id="poolWrap">
+    <h2>字塊</h2>
+    <div class="chips" id="pool"></div>
+    <div class="actions">
+      <button type="button" class="btn" id="undo">退一步</button>
+      <button type="button" class="btn" id="restart">重新洗牌</button>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var REF = '馬太福音 6:6';
+  var VERSE = '你禱告的時候，要進入你的屋內，關上門，禱告你在黑暗中的父；你的父在黑暗中查看，必然報答你。';
+
+  function splitChars(s) {
+    var out = [];
+    Array.from(s).forEach(function (ch) {
+      if ('，；。、'.indexOf(ch) !== -1 && out.length) out[out.length - 1] += ch;
+      else out.push(ch);
+    });
+    return out;
+  }
+
+  var LEVELS = [
+    { id: 'clause', name: '分句', parts: ['你禱告的時候，', '要進入你的屋內，', '關上門，', '禱告你在黑暗中的父；', '你的父在黑暗中查看，', '必然報答你。'] },
+    { id: 'phrase', name: '短語', parts: ['你禱告', '的時候，', '要進入', '你的屋內，', '關上門，', '禱告你', '在黑暗中', '的父；', '你的父', '在黑暗中', '查看，', '必然', '報答你。'] },
+    { id: 'char', name: '單字', parts: splitChars(VERSE) }
+  ];
+  LEVELS.forEach(function (l) {
+    if (l.parts.join('') !== VERSE) console.error('拆分與經文不符：' + l.name);
+  });
+
+  function $(id) { return document.getElementById(id); }
+  var el = {
+    main: $('game'), levels: $('levels'), time: $('time'), best: $('best'),
+    room: $('room'), answer: $('answer'), count: $('count'),
+    pool: $('pool'), poolWrap: $('poolWrap'), msg: $('msg'),
+    undo: $('undo'), restart: $('restart'),
+    done: $('done'), doneTime: $('doneTime'), doneNote: $('doneNote'),
+    again: $('again'), next: $('next'),
+    speak: $('speak'), voice: $('voice'), speakNote: $('speakNote')
+  };
+
+  var S = { li: 0, target: [], pieces: [], pool: [], placed: [], wrong: new Set(), mistakes: 0, startAt: null, finished: false, tick: null };
+
+  function pad(n) { return n < 10 ? '0' + n : String(n); }
+  function fmt(ms) {
+    var t = Math.floor(ms / 100);
+    var m = Math.floor(t / 600);
+    var s = Math.floor((t % 600) / 10);
+    return pad(m) + ':' + pad(s) + '.' + (t % 10);
+  }
+
+  function bestKey(l) { return 'prayer-puzzle-best-' + LEVELS[l].id; }
+  function getBest(l) {
+    try {
+      var v = localStorage.getItem(bestKey(l));
+      if (v === null) return null;
+      var n = Number(v);
+      return isFinite(n) ? n : null;
+    } catch (e) { return null; }
+  }
+  function setBest(l, ms) { try { localStorage.setItem(bestKey(l), String(ms)); } catch (e) {} }
+  function updateBest() {
+    var b = getBest(S.li);
+    el.best.textContent = b === null ? '最佳 —' : '最佳 ' + fmt(b);
+  }
+
+  function shuffled(n, texts) {
+    var ids = [], i, tries = 0;
+    for (i = 0; i < n; i++) ids.push(i);
+    do {
+      for (i = n - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = ids[i]; ids[i] = ids[j]; ids[j] = tmp;
+      }
+      tries++;
+    } while (tries < 20 && ids.every(function (id, k) { return texts[id] === texts[k]; }));
+    return ids;
+  }
+
+  function chip(text) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = text;
+    return b;
+  }
+
+  function startTimer() {
+    S.startAt = performance.now();
+    S.tick = setInterval(function () {
+      el.time.textContent = fmt(performance.now() - S.startAt);
+    }, 100);
+  }
+
+  function newGame(li) {
+    clearInterval(S.tick);
+    var target = LEVELS[li].parts;
+    S = {
+      li: li,
+      target: target,
+      pieces: target.map(function (t, i) { return { id: i, text: t }; }),
+      pool: shuffled(target.length, target),
+      placed: [],
+      wrong: new Set(),
+      mistakes: 0,
+      startAt: null,
+      finished: false,
+      tick: null
+    };
+    el.time.textContent = '00:00.0';
+    el.msg.textContent = '';
+    el.done.hidden = true;
+    el.poolWrap.hidden = false;
+    updateBest();
+    render();
+  }
+
+  function updateCount() {
+    el.count.textContent = S.placed.length + ' / ' + S.pieces.length + ' · 失誤 ' + S.mistakes;
+  }
+
+  function render() {
+    var n = S.pieces.length;
+    el.main.dataset.level = LEVELS[S.li].id;
+    Array.prototype.forEach.call(el.levels.children, function (b, i) {
+      b.setAttribute('aria-checked', String(i === S.li));
+    });
+
+    el.answer.replaceChildren();
+    if (!S.placed.length) {
+      var p = document.createElement('p');
+      p.className = 'empty';
+      p.textContent = '點下方字塊，依經文順序放進來。放錯位置的不會放入。';
+      el.answer.append(p);
+    }
+    S.placed.forEach(function (id, i) {
+      var b = chip(S.pieces[id].text);
+      b.dataset.i = i;
+      if (S.wrong.has(i)) b.classList.add('wrong');
+      b.disabled = true;
+      el.answer.append(b);
+    });
+
+    el.pool.replaceChildren();
+    S.pool.forEach(function (id, pos) {
+      var b = chip(S.pieces[id].text);
+      b.dataset.id = id;
+      b.dataset.pos = pos;
+      if (S.placed.indexOf(id) !== -1) {
+        b.classList.add('ghost');
+        b.disabled = true;
+        b.tabIndex = -1;
+        b.setAttribute('aria-hidden', 'true');
+      }
+      el.pool.append(b);
+    });
+
+    el.room.style.setProperty('--lit', S.finished ? 1 : S.placed.length / n);
+    updateCount();
+    el.undo.disabled = !S.placed.length || S.finished;
+  }
+
+  function place(id, pos, kb, btn) {
+    if (S.startAt === null) startTimer();
+    if (S.pieces[id].text !== S.target[S.placed.length]) {
+      S.mistakes++;
+      updateCount();
+      el.msg.textContent = '這塊不是下一個位置，沒有放入。';
+      btn.classList.remove('reject');
+      void btn.offsetWidth;
+      btn.classList.add('reject');
+      setTimeout(function () { btn.classList.remove('reject'); }, 500);
+      return;
+    }
+    S.placed.push(id);
+    el.msg.textContent = '';
+    render();
+    if (S.placed.length === S.pieces.length) { finish(); return; }
+    if (kb) {
+      var btns = Array.prototype.slice.call(el.pool.querySelectorAll('button.chip:not(.ghost)'));
+      var nxt = btns.filter(function (b) { return Number(b.dataset.pos) > pos; })[0] || btns[btns.length - 1];
+      if (nxt) nxt.focus();
+    }
+  }
+
+  function removeAt(i, kb) {
+    var id = S.placed.splice(i, 1)[0];
+    S.wrong.clear();
+    el.msg.textContent = '';
+    render();
+    if (kb) {
+      var b = el.pool.querySelector('button[data-id="' + id + '"]');
+      if (b) b.focus();
+    }
+  }
+
+  function finish() {
+    clearInterval(S.tick);
+    S.finished = true;
+    var ms = performance.now() - S.startAt;
+    var prev = getBest(S.li);
+    var note;
+    if (prev === null) {
+      note = '第一次完成，已記錄為最佳時間。';
+      setBest(S.li, ms);
+    } else if (ms < prev) {
+      note = '新紀錄！比之前快 ' + ((prev - ms) / 1000).toFixed(1) + ' 秒。';
+      setBest(S.li, ms);
+    } else {
+      note = '最佳時間 ' + fmt(prev) + '，再挑戰一次吧。';
+    }
+    el.time.textContent = fmt(ms);
+    el.doneTime.textContent = fmt(ms);
+    el.doneNote.textContent = note + ' 失誤 ' + S.mistakes + ' 次。';
+    el.poolWrap.hidden = true;
+    el.done.hidden = false;
+    var hasNext = S.li < LEVELS.length - 1;
+    el.next.hidden = !hasNext;
+    if (hasNext) el.next.textContent = '挑戰「' + LEVELS[S.li + 1].name + '」';
+    updateBest();
+    render();
+    el.done.scrollIntoView({ block: 'nearest' });
+  }
+
+  LEVELS.forEach(function (l, i) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'level';
+    b.setAttribute('role', 'radio');
+    b.innerHTML = '<span class="lv-name">' + l.name + '</span><span class="lv-n">' + l.parts.length + ' 塊</span>';
+    b.addEventListener('click', function () { if (i !== S.li) newGame(i); });
+    el.levels.append(b);
+  });
+
+  el.pool.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-id]');
+    if (!b || b.disabled || S.finished) return;
+    place(Number(b.dataset.id), Number(b.dataset.pos), e.detail === 0, b);
+  });
+  el.undo.addEventListener('click', function () {
+    if (S.finished || !S.placed.length) return;
+    removeAt(S.placed.length - 1, false);
+  });
+  el.restart.addEventListener('click', function () { newGame(S.li); });
+  el.again.addEventListener('click', function () { newGame(S.li); });
+  el.next.addEventListener('click', function () { newGame(S.li + 1); window.scrollTo(0, 0); });
+
+  /* 朗讀經文：使用瀏覽器內建語音，聲音由各裝置提供 */
+  var tts = ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) ? window.speechSynthesis : null;
+  var zhVoices = [];
+  var maleFound = false;
+  var reading = false;
+  var speakId = 0;
+  var VOICE_KEY = 'prayer-puzzle-voice';
+  var REF_SPOKEN = '馬太福音，六章六節。';
+
+  function isMaleName(n) {
+    return /zhiwei|yunjhe|(^|[^a-z])male|男/i.test(n) && !/female|女/i.test(n);
+  }
+
+  function loadVoices() {
+    var all = tts.getVoices() || [];
+    var tw = all.filter(function (v) { return /^zh[-_](tw|hant[-_]tw)/i.test(v.lang); });
+    var list = tw.length ? tw : all.filter(function (v) { return /^zh/i.test(v.lang); });
+    list.sort(function (a, b) { return Number(isMaleName(b.name)) - Number(isMaleName(a.name)); });
+    zhVoices = list;
+    maleFound = list.some(function (v) { return isMaleName(v.name); });
+    var saved = null;
+    try { saved = localStorage.getItem(VOICE_KEY); } catch (e) {}
+    el.voice.replaceChildren();
+    list.forEach(function (v) {
+      var o = document.createElement('option');
+      o.value = v.voiceURI;
+      o.textContent = v.name + '（' + v.lang + '）';
+      if (saved && saved === v.voiceURI) o.selected = true;
+      el.voice.append(o);
+    });
+    el.voice.hidden = list.length < 2;
+  }
+
+  function pickVoice() {
+    var uri = el.voice.value;
+    for (var i = 0; i < zhVoices.length; i++) {
+      if (zhVoices[i].voiceURI === uri) return zhVoices[i];
+    }
+    return zhVoices[0] || null;
+  }
+
+  function setSpeaking(on) {
+    reading = on;
+    el.speak.setAttribute('aria-pressed', String(on));
+    el.speak.textContent = on ? '停止朗讀' : '聽一遍經文';
+  }
+
+  function toggleSpeak() {
+    if (reading) {
+      speakId++;
+      tts.cancel();
+      setSpeaking(false);
+      return;
+    }
+    var id = ++speakId;
+    var u = new SpeechSynthesisUtterance(VERSE + ' ' + REF_SPOKEN);
+    var v = pickVoice();
+    u.lang = v ? v.lang : 'zh-TW';
+    if (v) u.voice = v;
+    u.rate = 0.9;
+    u.pitch = maleFound ? 1 : 0.8;
+    u.onend = function () { if (id === speakId) setSpeaking(false); };
+    u.onerror = function (ev) {
+      if (id !== speakId) return;
+      setSpeaking(false);
+      if (ev.error && ev.error !== 'canceled' && ev.error !== 'interrupted') {
+        el.speakNote.textContent = '朗讀失敗，這台裝置可能沒有中文語音。';
+        el.speakNote.hidden = false;
+      }
+    };
+    if (zhVoices.length && !maleFound) {
+      el.speakNote.textContent = '這台裝置沒有找到台灣男聲，已用較低的音調朗讀。可用旁邊的選單換聲音。';
+      el.speakNote.hidden = false;
+    } else {
+      el.speakNote.hidden = true;
+    }
+    setSpeaking(true);
+    tts.speak(u);
+  }
+
+  if (!tts) {
+    el.speak.disabled = true;
+    el.speakNote.textContent = '這個瀏覽器不支援朗讀。';
+    el.speakNote.hidden = false;
+  } else {
+    loadVoices();
+    if (tts.onvoiceschanged !== undefined) tts.onvoiceschanged = loadVoices;
+    el.speak.addEventListener('click', toggleSpeak);
+    el.voice.addEventListener('change', function () {
+      try { localStorage.setItem(VOICE_KEY, el.voice.value); } catch (e) {}
+    });
+  }
+
+  newGame(0);
+})();
+</script>
+
+</body>
+</html>
