@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -6,6 +6,7 @@
 <meta name="description" content="把馬太福音6:6的經文字塊依序排好的拼圖小遊戲，放錯位置的字塊不會放入，可先朗讀一遍經文，並以計時記錄完成時間。">
 <style>[hidden]{display:none!important}img{max-width:100%}:root{color-scheme:light}</style>
 <title>屋內禱告拼圖</title>
+<meta name="claude:search" content="經文拼圖小遊戲：把馬太福音6:6的經文字塊依序排好，放錯位置的字塊不會放入，也能先朗讀一遍經文。從第一次點選開始計時，完成後顯示用時與最佳紀錄。有分句、短語、單字三種難度，畫面像一間暗室，放入的字塊越多，室內的燈光越亮。也可稱為聖經拼圖、文字排序遊戲。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700&display=swap">
@@ -545,29 +546,45 @@ h2 { margin: 0; font-size: .8125rem; letter-spacing: .14em; color: var(--muted);
       return;
     }
     var id = ++speakId;
-    var u = new SpeechSynthesisUtterance(VERSE + ' ' + REF_SPOKEN);
+    var parts = (VERSE + REF_SPOKEN).match(/[^，；。]+[，；。]?/g) || [VERSE];
     var v = pickVoice();
-    u.lang = v ? v.lang : 'zh-TW';
-    if (v) u.voice = v;
-    u.rate = 0.9;
-    u.pitch = maleFound ? 1 : 0.8;
-    u.onend = function () { if (id === speakId) setSpeaking(false); };
-    u.onerror = function (ev) {
-      if (id !== speakId) return;
-      setSpeaking(false);
-      if (ev.error && ev.error !== 'canceled' && ev.error !== 'interrupted') {
-        el.speakNote.textContent = '朗讀失敗，這台裝置可能沒有中文語音。';
-        el.speakNote.hidden = false;
-      }
-    };
+    var started = false;
+    tts.cancel();
+    if (tts.resume) tts.resume();
     if (zhVoices.length && !maleFound) {
       el.speakNote.textContent = '這台裝置沒有找到台灣男聲，已用較低的音調朗讀。可用旁邊的選單換聲音。';
       el.speakNote.hidden = false;
     } else {
       el.speakNote.hidden = true;
     }
+    parts.forEach(function (text, i) {
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = v ? v.lang : 'zh-TW';
+      if (v) u.voice = v;
+      u.rate = 0.9;
+      u.volume = 1;
+      u.pitch = maleFound ? 1 : 0.8;
+      u.onstart = function () { started = true; };
+      if (i === parts.length - 1) {
+        u.onend = function () { if (id === speakId) setSpeaking(false); };
+      }
+      u.onerror = function (ev) {
+        if (id !== speakId) return;
+        if (ev.error && ev.error !== 'canceled' && ev.error !== 'interrupted') {
+          setSpeaking(false);
+          el.speakNote.textContent = '朗讀失敗，這台裝置可能沒有中文語音。';
+          el.speakNote.hidden = false;
+        }
+      };
+      tts.speak(u);
+    });
     setSpeaking(true);
-    tts.speak(u);
+    setTimeout(function () {
+      if (id === speakId && reading && !started) {
+        el.speakNote.textContent = '沒有聽到聲音？請確認手機沒有開靜音、音量已調大，並改用 Safari 或 Chrome 開啟，不要在 LINE 等 App 裡開。';
+        el.speakNote.hidden = false;
+      }
+    }, 3000);
   }
 
   if (!tts) {
@@ -576,6 +593,12 @@ h2 { margin: 0; font-size: .8125rem; letter-spacing: .14em; color: var(--muted);
     el.speakNote.hidden = false;
   } else {
     loadVoices();
+    var tries = 0;
+    var poll = setInterval(function () {
+      tries++;
+      if (!zhVoices.length && (tts.getVoices() || []).length) loadVoices();
+      if (zhVoices.length || tries > 12) clearInterval(poll);
+    }, 400);
     if (tts.onvoiceschanged !== undefined) tts.onvoiceschanged = loadVoices;
     el.speak.addEventListener('click', toggleSpeak);
     el.voice.addEventListener('change', function () {
