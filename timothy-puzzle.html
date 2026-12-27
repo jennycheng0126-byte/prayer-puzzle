@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>提摩太經文拼圖</title>
+<meta name="claude:search" content="經文拼圖小遊戲：把腓立比書2:22的經文字塊依序排好，放錯位置的字塊不會放入。可先用女聲朗讀一遍，從第一次點選開始計時，完成後顯示用時與最佳紀錄。有分句、短語、單字三種難度，背景是柔和的天空漸層與一本發光的打開聖經，頁面底部有老少男女捧著聖經閱讀的插圖，人物會輕輕擺動、翻動書頁。也可稱為聖經拼圖、文字排序遊戲。">
+<meta name="description" content="把腓立比書2:22的經文字塊依序排好的拼圖小遊戲，可先聽女聲朗讀，並以計時記錄完成時間。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700&display=swap">
+<style>
+/* Layout: one narrow column under a sky-to-dawn gradient. An open Bible with rays sits at the top; the answer "room" glows as pieces are placed (--lit 0..1). */
+@property --lit { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+:root {
+  --sky-top: #BFD9F4;
+  --sky-mid: #E4E9F6;
+  --sky-low: #FBE6C2;
+  --hero-ink: #1B2447;
+  --hero-sub: #A4580A;
+  --on-accent: #FFFFFF;
+  --surface: #FFFFFF;
+  --ink: #1B2447;
+  --muted: #4F5A7C;
+  --line: #B9C4DD;
+  --accent: #A4580A;
+  --glow: 255 190 90;
+  --room: #F4F1EA;
+  --chip: #FFFFFF;
+  --chip-line: #AEB9D3;
+  --bad: #B3261E;
+  --bible-page: #FFFDF6;
+  --bible-cover: #3B4F86;
+  --bible-line: #9AA6C6;
+  --ray: #F4B24A;
+  --serif: 'Noto Serif TC', 'Songti TC', 'PMingLiU', 'Source Han Serif TC', serif;
+  --sans: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', 'Source Han Sans TC', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sky-top: #0E1A3D;
+    --sky-mid: #1B2350;
+    --sky-low: #4A2F4A;
+    --hero-ink: #F1ECE0;
+    --hero-sub: #F5B968;
+    --on-accent: #1B1230;
+    --surface: #1A2145;
+    --ink: #F1ECE0;
+    --muted: #AEB6D2;
+    --line: #34406B;
+    --accent: #F5B968;
+    --room: #11183A;
+    --chip: #232C58;
+    --chip-line: #46517F;
+    --bad: #FF9188;
+    --bible-page: #F3EBD8;
+    --bible-cover: #2B3B6E;
+    --bible-line: #A39F90;
+    --ray: #F5B968;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --sky-top: #0E1A3D;
+  --sky-mid: #1B2350;
+  --sky-low: #4A2F4A;
+  --hero-ink: #F1ECE0;
+  --hero-sub: #F5B968;
+  --on-accent: #1B1230;
+  --surface: #1A2145;
+  --ink: #F1ECE0;
+  --muted: #AEB6D2;
+  --line: #34406B;
+  --accent: #F5B968;
+  --room: #11183A;
+  --chip: #232C58;
+  --chip-line: #46517F;
+  --bad: #FF9188;
+  --bible-page: #F3EBD8;
+  --bible-cover: #2B3B6E;
+  --bible-line: #A39F90;
+  --ray: #F5B968;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--sky-mid); }
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--sky-mid);
+  background-image: linear-gradient(180deg, var(--sky-top) 0, var(--sky-mid) 360px, var(--sky-low) 100%);
+  background-repeat: no-repeat;
+  background-attachment: scroll;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+  padding-block: 0 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 640px; margin-inline: auto; }
+
+.hero { padding-top: 16px; text-align: center; }
+.bible { display: block; width: min(100%, 340px); height: auto; margin: 0 auto; }
+.ray { stroke: var(--ray); stroke-width: 2.5; stroke-linecap: round; opacity: .55; }
+.halo { fill: var(--ray); opacity: .22; }
+.pg { fill: var(--bible-page); stroke: var(--bible-line); stroke-width: 1; }
+.cv { fill: var(--bible-cover); }
+.tx { stroke: var(--bible-line); stroke-width: 1.4; stroke-linecap: round; fill: none; }
+.cross { stroke: var(--ray); stroke-width: 4; stroke-linecap: round; }
+.ref { margin: 4px 0 0; font-size: .875rem; letter-spacing: .14em; color: var(--hero-sub); font-weight: 700; }
+h1 { margin: 2px 0 0; font: 700 1.625rem/1.25 var(--serif); letter-spacing: .05em; text-wrap: balance; color: var(--hero-ink); }
+
+.readers { margin: 32px 0 0; }
+.readers svg { display: block; width: 100%; height: auto; max-width: 100%; }
+.readers .ground { fill: var(--line); }
+.readers .sway { transform-box: fill-box; transform-origin: 50% 100%; animation: sway 4.2s ease-in-out infinite; animation-delay: var(--d, 0s); }
+.readers .bob { animation: bob 2.6s ease-in-out infinite; animation-delay: var(--d, 0s); }
+.readers .flip { transform-box: fill-box; transform-origin: 0% 50%; animation: flip 7s ease-in-out infinite; animation-delay: var(--d, 0s); opacity: 0; }
+@keyframes sway { 0%, 100% { transform: rotate(-1.4deg); } 50% { transform: rotate(1.4deg); } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.6px); } }
+@keyframes flip {
+  0%, 8% { transform: scaleX(1); opacity: 0; }
+  10% { transform: scaleX(1); opacity: 1; }
+  40% { transform: scaleX(-1); opacity: 1; }
+  48%, 100% { transform: scaleX(-1); opacity: 0; }
+}
+
+
+.bar {
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 12px;
+  margin-top: 14px; padding: 12px 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+}
+.bar .lbl { font-size: .8125rem; color: var(--muted); letter-spacing: .08em; }
+#time { display: block; font: 500 1.75rem/1.1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.right { text-align: right; }
+#best { display: block; font-size: .8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.levels { display: flex; gap: 8px; margin-block: 16px 14px; }
+.level {
+  flex: 1; min-width: 0; min-height: 52px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); color: var(--ink);
+  font-family: var(--sans); cursor: pointer; touch-action: manipulation;
+}
+.level .lv-name { font-size: 1rem; font-weight: 500; line-height: 1.3; }
+.level .lv-n { font-size: .75rem; color: var(--muted); line-height: 1.3; }
+.level[aria-checked="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.level[aria-checked="true"] .lv-name { font-weight: 700; }
+.level:focus-visible, .btn:focus-visible, .chip:focus-visible, .select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.listen { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.select {
+  flex: 1 1 180px; min-width: 0; min-height: 48px; padding: 0 12px;
+  border: 1px solid var(--chip-line); border-radius: 10px;
+  background: var(--surface); color: var(--ink);
+  font: 400 .9375rem/1.2 var(--sans);
+}
+.speak-note { margin: -2px 0 12px; padding: 8px 12px; font-size: .8125rem; color: var(--muted); background: var(--surface); border-radius: 10px; }
+.speak-note[hidden] { display: none; }
+
+.room {
+  --lit: 0;
+  border: 1px solid color-mix(in srgb, var(--accent) calc(var(--lit) * 100%), var(--line));
+  border-radius: 16px;
+  padding: 14px 14px 18px;
+  min-height: 168px;
+  background:
+    radial-gradient(120% 100% at 50% 0%, rgb(var(--glow) / calc(var(--lit) * .34)), transparent 72%),
+    var(--room);
+  transition: --lit .6s ease;
+}
+.room-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+h2 { margin: 0; font-size: .8125rem; letter-spacing: .14em; color: var(--muted); font-weight: 500; }
+.count { font-size: .8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.line, .chips { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
+.line { min-height: 56px; }
+.empty { margin: 0; align-self: center; color: var(--muted); font-size: .9375rem; }
+
+.chip {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 48px; padding: 0 14px;
+  border: 1px solid var(--chip-line); border-radius: 10px;
+  background: var(--chip); color: var(--ink);
+  font: 500 1.1875rem/1 var(--serif);
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.chip:active { transform: translateY(1px); }
+.room .chip {
+  background: color-mix(in srgb, var(--accent) 14%, var(--chip));
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--chip-line));
+}
+.chip:disabled { color: var(--ink); cursor: default; }
+.chip.reject { border: 1px solid var(--bad); color: var(--bad); animation: shake .35s; }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.chip.ghost { background: transparent; border: 1px dashed var(--line); color: transparent; cursor: default; pointer-events: none; }
+[data-level="char"] .chip { min-width: 46px; padding: 0 8px; }
+@media (hover: hover) {
+  .chip:not(:disabled):hover, .level:hover, .btn:not(:disabled):hover { border-color: var(--accent); }
+}
+
+.pool-wrap { margin-top: 24px; padding: 14px 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.pool-wrap h2 { margin-bottom: 10px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.btn {
+  min-height: 48px; padding: 0 18px;
+  border: 1px solid var(--chip-line); border-radius: 10px;
+  background: var(--surface); color: var(--ink);
+  font: 500 1rem/1 var(--sans); cursor: pointer; touch-action: manipulation;
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+.btn[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.btn:disabled { opacity: .45; cursor: default; }
+.msg { min-height: 1.5em; margin: 12px 0 0; font-size: .9375rem; color: var(--bad); }
+.msg:not(:empty) { padding: 8px 12px; background: var(--surface); border-radius: 10px; }
+
+.done { margin-top: 18px; padding: 18px; border: 1px solid var(--accent); border-radius: 16px; background: var(--surface); }
+.done-label { margin: 0; font-size: .8125rem; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+.done-time { margin: 4px 0 0; font: 700 2.5rem/1.2 var(--serif); font-variant-numeric: tabular-nums; }
+.done-note { margin: 4px 0 0; color: var(--muted); }
+.done .actions { margin-top: 16px; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main id="game" data-level="clause">
+  <header class="hero">
+    <svg class="bible" viewBox="0 0 320 150" role="img" aria-label="一本打開的聖經，上方有光芒">
+      <circle class="halo" cx="160" cy="62" r="46"></circle>
+      <g>
+        <line class="ray" x1="160" y1="62" x2="160" y2="6"></line>
+        <line class="ray" x1="160" y1="62" x2="108" y2="14"></line>
+        <line class="ray" x1="160" y1="62" x2="212" y2="14"></line>
+        <line class="ray" x1="160" y1="62" x2="70" y2="40"></line>
+        <line class="ray" x1="160" y1="62" x2="250" y2="40"></line>
+        <line class="ray" x1="160" y1="62" x2="52" y2="72"></line>
+        <line class="ray" x1="160" y1="62" x2="268" y2="72"></line>
+      </g>
+      <path class="cv" d="M46 112 C90 104 130 108 160 126 C190 108 230 104 274 112 L274 124 C230 116 190 120 160 138 C130 120 90 116 46 124 Z"></path>
+      <path class="pg" d="M160 124 C130 106 96 102 58 108 L58 62 C96 56 130 58 160 74 Z"></path>
+      <path class="pg" d="M160 124 C190 106 224 102 262 108 L262 62 C224 56 190 58 160 74 Z"></path>
+      <path class="tx" d="M72 76 C92 73 112 75 140 84 M72 88 C92 85 112 87 140 96 M72 100 C90 97 108 99 128 105"></path>
+      <path class="tx" d="M248 76 C228 73 208 75 180 84 M248 88 C228 85 208 87 180 96 M248 100 C230 97 212 99 192 105"></path>
+      <path class="cross" d="M160 30 L160 56 M149 40 L171 40"></path>
+    </svg>
+    <p class="ref">腓立比書 2:22</p>
+    <h1>提摩太經文拼圖</h1>
+  </header>
+
+  <div class="bar">
+    <div>
+      <span class="lbl">用時</span>
+      <span id="time" role="timer">00:00.0</span>
+    </div>
+    <div class="right">
+      <span class="lbl">這一關</span>
+      <span id="best">最佳 —</span>
+    </div>
+  </div>
+
+  <div class="levels" id="levels" role="radiogroup" aria-label="難度"></div>
+
+  <div class="listen">
+    <button type="button" class="btn" id="speak" aria-pressed="false">聽一遍經文</button>
+    <select class="select" id="voice" aria-label="朗讀聲音" hidden></select>
+  </div>
+  <p class="speak-note" id="speakNote" hidden></p>
+
+  <section class="room" id="room" aria-labelledby="roomLabel">
+    <div class="room-head">
+      <h2 id="roomLabel">經文</h2>
+      <span class="count" id="count">0 / 0</span>
+    </div>
+    <div class="line" id="answer" aria-live="polite"></div>
+  </section>
+
+  <p class="msg" id="msg" role="status"></p>
+
+  <section class="done" id="done" hidden aria-live="polite">
+    <p class="done-label">完成</p>
+    <p class="done-time" id="doneTime">00:00.0</p>
+    <p class="done-note" id="doneNote"></p>
+    <div class="actions">
+      <button type="button" class="btn primary" id="again">再玩一次</button>
+      <button type="button" class="btn" id="next" hidden>下一個難度</button>
+    </div>
+  </section>
+
+  <section class="pool-wrap" id="poolWrap">
+    <h2>字塊</h2>
+    <div class="chips" id="pool"></div>
+    <div class="actions">
+      <button type="button" class="btn" id="undo">退一步</button>
+      <button type="button" class="btn" id="restart">重新洗牌</button>
+    </div>
+  </section>
+
+  <figure class="readers">
+    <svg viewBox="0 0 340 154" role="img" aria-label="老爺爺、媽媽、小女孩、小男孩、爸爸和老奶奶開心地捧著聖經閱讀">
+      <g transform="translate(30,0)">
+        <g class="sway" style="--d:0s">
+          
+          <rect x="-4" y="60" width="8" height="12" fill="#E8B890"/>
+          <path d="M-26 150 C-26 90 -16 68 0 68 C16 68 26 90 26 150 Z" fill="#6B7FB8"/>
+          <g class="bob" style="--d:0s">
+            <circle cx="0" cy="52" r="12" fill="#E8B890"/>
+            <path d="M-12 50 C-13 36 13 36 12 50 C8 43 -8 43 -12 50 Z" fill="#D8D8DE"/><path d="M-10 57 C-8 74 8 74 10 57 C6 64 -6 64 -10 57 Z" fill="#F0F0F4"/><circle cx="-4.5" cy="53.8" r="1.3" fill="#3A2A22"/><circle cx="4.5" cy="53.8" r="1.3" fill="#3A2A22"/><circle cx="-8" cy="57.5" r="2.6" fill="#F28B82" opacity=".45"/><circle cx="8" cy="57.5" r="2.6" fill="#F28B82" opacity=".45"/><path d="M-3.8 58 Q0 62.5 3.8 58" stroke="#8A3B2E" stroke-width="1.3" fill="none" stroke-linecap="round"/><g fill="none" stroke="#6A5A4A" stroke-width="1"><circle cx="-5" cy="53.5" r="3.6"/><circle cx="5" cy="53.5" r="3.6"/><path d="M-1.4 53.5 h2.8"/></g>
+          </g>
+          <path d="M-18 96 C-13 93 -6 93 0 96 L0 110 C-6 107 -13 107 -18 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <path d="M0 96 C6 93 13 93 18 96 L18 110 C13 107 6 107 0 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <path d="M-14 99 C-10 97.5 -6 97.5 -3 99 M-14 103 C-10 101.5 -6 101.5 -3 103 M14 99 C10 97.5 6 97.5 3 99 M14 103 C10 101.5 6 101.5 3 103" stroke="#B8AE98" stroke-width=".8" fill="none"/>
+          <path class="flip" style="--d:1s" d="M0 96 C6 93 13 93 18 96 L18 110 C13 107 6 107 0 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <circle cx="-19" cy="106" r="4.5" fill="#E8B890"/>
+          <circle cx="19" cy="106" r="4.5" fill="#E8B890"/>
+        </g>
+      </g>
+      <g transform="translate(88,0)">
+        <g class="sway" style="--d:0.7s">
+          <ellipse cx="0" cy="60" rx="15" ry="23" fill="#5A3A2A"/>
+          <rect x="-4" y="60" width="8" height="12" fill="#F1C7A0"/>
+          <path d="M-26 150 C-26 90 -16 68 0 68 C16 68 26 90 26 150 Z" fill="#D9738A"/>
+          <g class="bob" style="--d:0.7s">
+            <circle cx="0" cy="52" r="12" fill="#F1C7A0"/>
+            <path d="M-12 50 C-13 36 13 36 12 50 C6 43 -6 43 -12 50 Z" fill="#5A3A2A"/><circle cx="9" cy="44" r="2.6" fill="#F2B544"/><circle cx="-4.5" cy="53.8" r="1.3" fill="#3A2A22"/><circle cx="4.5" cy="53.8" r="1.3" fill="#3A2A22"/><circle cx="-8" cy="57.5" r="2.6" fill="#F28B82" opacity=".45"/><circle cx="8" cy="57.5" r="2.6" fill="#F28B82" opacity=".45"/><path d="M-3.8 58 Q0 62.5 3.8 58" stroke="#8A3B2E" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+          </g>
+          <path d="M-18 96 C-13 93 -6 93 0 96 L0 110 C-6 107 -13 107 -18 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <path d="M0 96 C6 93 13 93 18 96 L18 110 C13 107 6 107 0 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <path d="M-14 99 C-10 97.5 -6 97.5 -3 99 M-14 103 C-10 101.5 -6 101.5 -3 103 M14 99 C10 97.5 6 97.5 3 99 M14 103 C10 101.5 6 101.5 3 103" stroke="#B8AE98" stroke-width=".8" fill="none"/>
+          <path class="flip" style="--d:1.7s" d="M0 96 C6 93 13 93 18 96 L18 110 C13 107 6 107 0 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <circle cx="-19" cy="106" r="4.5" fill="#F1C7A0"/>
+          <circle cx="19" cy="106" r="4.5" fill="#F1C7A0"/>
+        </g>
+      </g>
+      <g transform="translate(140,150) scale(0.74) translate(0,-150)">
+        <g class="sway" style="--d:1.4s">
+          <circle cx="-16" cy="60" r="6" fill="#2E2A28"/><circle cx="16" cy="60" r="6" fill="#2E2A28"/>
+          <rect x="-4" y="60" width="8" height="12" fill="#EBBE95"/>
+          <path d="M-26 150 C-26 90 -16 68 0 68 C16 68 26 90 26 150 Z" fill="#F2B544"/>
+          <g class="bob" style="--d:1.4s">
+            <circle cx="0" cy="52" r="12" fill="#EBBE95"/>
+            <path d="M-12 50 C-13 36 13 36 12 50 C6 43 -6 43 -12 50 Z" fill="#2E2A28"/><path d="M-4 40 l-6 -4 v8 z M4 40 l6 -4 v8 z" fill="#E94F7A"/><circle cx="0" cy="40" r="2" fill="#E94F7A"/><circle cx="-4.5" cy="53.8" r="1.3" fill="#3A2A22"/><circle cx="4.5" cy="53.8" r="1.3" fill="#3A2A22"/><circle cx="-8" cy="57.5" r="2.6" fill="#F28B82" opacity=".45"/><circle cx="8" cy="57.5" r="2.6" fill="#F28B82" opacity=".45"/><path d="M-3.8 58 Q0 62.5 3.8 58" stroke="#8A3B2E" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+          </g>
+          <path d="M-18 96 C-13 93 -6 93 0 96 L0 110 C-6 107 -13 107 -18 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <path d="M0 96 C6 93 13 93 18 96 L18 110 C13 107 6 107 0 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <path d="M-14 99 C-10 97.5 -6 97.5 -3 99 M-14 103 C-10 101.5 -6 101.5 -3 103 M14 99 C10 97.5 6 97.5 3 99 M14 103 C10 101.5 6 101.5 3 103" stroke="#B8AE98" stroke-width=".8" fill="none"/>
+          <path class="flip" style="--d:2.4s" d="M0 96 C6 93 13 93 18 96 L18 110 C13 107 6 107 0 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <circle cx="-19" cy="106" r="4.5" fill="#EBBE95"/>
+          <circle cx="19" cy="106" r="4.5" fill="#EBBE95"/>
+        </g>
+      </g>
+      <g transform="translate(190,150) scale(0.78) translate(0,-150)">
+        <g class="sway" style="--d:2.1s">
+          
+          <rect x="-4" y="60" width="8" height="12" fill="#EBBE95"/>
+          <path d="M-26 150 C-26 90 -16 68 0 68 C16 68 26 90 26 150 Z" fill="#E5674F"/>
+          <g class="bob" style="--d:2.1s">
+            <circle cx="0" cy="52" r="12" fill="#EBBE95"/>
+            <path d="M-12 50 C-13 36 13 36 12 50 C8 42 -8 42 -12 50 Z" fill="#3A2A22"/><path d="M-2 39 q2 -7 6 -4" stroke="#3A2A22" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="-4.5" cy="53.8" r="1.3" fill="#3A2A22"/><circle cx="4.5" cy="53.8" r="1.3" fill="#3A2A22"/><circle cx="-8" cy="57.5" r="2.6" fill="#F28B82" opacity=".45"/><circle cx="8" cy="57.5" r="2.6" fill="#F28B82" opacity=".45"/><path d="M-3.8 58 Q0 62.5 3.8 58" stroke="#8A3B2E" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+          </g>
+          <path d="M-18 96 C-13 93 -6 93 0 96 L0 110 C-6 107 -13 107 -18 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <path d="M0 96 C6 93 13 93 18 96 L18 110 C13 107 6 107 0 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <path d="M-14 99 C-10 97.5 -6 97.5 -3 99 M-14 103 C-10 101.5 -6 101.5 -3 103 M14 99 C10 97.5 6 97.5 3 99 M14 103 C10 101.5 6 101.5 3 103" stroke="#B8AE98" stroke-width=".8" fill="none"/>
+          <path class="flip" style="--d:3.1s" d="M0 96 C6 93 13 93 18 96 L18 110 C13 107 6 107 0 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <circle cx="-19" cy="106" r="4.5" fill="#EBBE95"/>
+          <circle cx="19" cy="106" r="4.5" fill="#EBBE95"/>
+        </g>
+      </g>
+      <g transform="translate(246,0)">
+        <g class="sway" style="--d:2.8s">
+          
+          <rect x="-4" y="60" width="8" height="12" fill="#D9A57C"/>
+          <path d="M-26 150 C-26 90 -16 68 0 68 C16 68 26 90 26 150 Z" fill="#4C9A7B"/>
+          <g class="bob" style="--d:2.8s">
+            <circle cx="0" cy="52" r="12" fill="#D9A57C"/>
+            <path d="M-12 50 C-13 36 13 36 12 50 C8 42 -8 42 -12 50 Z" fill="#2B2522"/><circle cx="-4.5" cy="53.8" r="1.3" fill="#3A2A22"/><circle cx="4.5" cy="53.8" r="1.3" fill="#3A2A22"/><circle cx="-8" cy="57.5" r="2.6" fill="#F28B82" opacity=".45"/><circle cx="8" cy="57.5" r="2.6" fill="#F28B82" opacity=".45"/><path d="M-3.8 58 Q0 62.5 3.8 58" stroke="#8A3B2E" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+          </g>
+          <path d="M-18 96 C-13 93 -6 93 0 96 L0 110 C-6 107 -13 107 -18 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <path d="M0 96 C6 93 13 93 18 96 L18 110 C13 107 6 107 0 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <path d="M-14 99 C-10 97.5 -6 97.5 -3 99 M-14 103 C-10 101.5 -6 101.5 -3 103 M14 99 C10 97.5 6 97.5 3 99 M14 103 C10 101.5 6 101.5 3 103" stroke="#B8AE98" stroke-width=".8" fill="none"/>
+          <path class="flip" style="--d:3.8s" d="M0 96 C6 93 13 93 18 96 L18 110 C13 107 6 107 0 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <circle cx="-19" cy="106" r="4.5" fill="#D9A57C"/>
+          <circle cx="19" cy="106" r="4.5" fill="#D9A57C"/>
+        </g>
+      </g>
+      <g transform="translate(308,0)">
+        <g class="sway" style="--d:3.5s">
+          <circle cx="0" cy="36" r="7" fill="#C9C9D2"/>
+          <rect x="-4" y="60" width="8" height="12" fill="#EDC39B"/>
+          <path d="M-26 150 C-26 90 -16 68 0 68 C16 68 26 90 26 150 Z" fill="#9B7BC4"/>
+          <g class="bob" style="--d:3.5s">
+            <circle cx="0" cy="52" r="12" fill="#EDC39B"/>
+            <path d="M-12 50 C-13 38 13 38 12 50 C6 43 -6 43 -12 50 Z" fill="#C9C9D2"/><circle cx="-4.5" cy="53.8" r="1.3" fill="#3A2A22"/><circle cx="4.5" cy="53.8" r="1.3" fill="#3A2A22"/><circle cx="-8" cy="57.5" r="2.6" fill="#F28B82" opacity=".45"/><circle cx="8" cy="57.5" r="2.6" fill="#F28B82" opacity=".45"/><path d="M-3.8 58 Q0 62.5 3.8 58" stroke="#8A3B2E" stroke-width="1.3" fill="none" stroke-linecap="round"/><g fill="none" stroke="#8A5A6A" stroke-width="1"><circle cx="-5" cy="53.5" r="3.6"/><circle cx="5" cy="53.5" r="3.6"/><path d="M-1.4 53.5 h2.8"/></g>
+          </g>
+          <path d="M-18 96 C-13 93 -6 93 0 96 L0 110 C-6 107 -13 107 -18 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <path d="M0 96 C6 93 13 93 18 96 L18 110 C13 107 6 107 0 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <path d="M-14 99 C-10 97.5 -6 97.5 -3 99 M-14 103 C-10 101.5 -6 101.5 -3 103 M14 99 C10 97.5 6 97.5 3 99 M14 103 C10 101.5 6 101.5 3 103" stroke="#B8AE98" stroke-width=".8" fill="none"/>
+          <path class="flip" style="--d:4.5s" d="M0 96 C6 93 13 93 18 96 L18 110 C13 107 6 107 0 110 Z" fill="#FFFDF6" stroke="#8B7A5A" stroke-width=".8"/>
+          <circle cx="-19" cy="106" r="4.5" fill="#EDC39B"/>
+          <circle cx="19" cy="106" r="4.5" fill="#EDC39B"/>
+        </g>
+      </g>
+      <rect class="ground" x="0" y="150" width="340" height="4" rx="2"></rect>
+    </svg>
+  </figure>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var VERSE = '但你們知道提摩太的明證；他興旺福音，與我同勞，待我像兒子待父親。';
+  var REF_SPOKEN = '腓立比書，二章二十二節。';
+  var KEY = 'timothy-puzzle-';
+
+  function splitChars(s) {
+    var out = [];
+    Array.from(s).forEach(function (ch) {
+      if ('，；。、'.indexOf(ch) !== -1 && out.length) out[out.length - 1] += ch;
+      else out.push(ch);
+    });
+    return out;
+  }
+
+  var LEVELS = [
+    { id: 'clause', name: '分句', parts: ['但你們知道提摩太的明證；', '他興旺福音，', '與我同勞，', '待我像兒子待父親。'] },
+    { id: 'phrase', name: '短語', parts: ['但你們', '知道', '提摩太', '的明證；', '他興旺', '福音，', '與我', '同勞，', '待我', '像兒子', '待父親。'] },
+    { id: 'char', name: '單字', parts: splitChars(VERSE) }
+  ];
+  LEVELS.forEach(function (l) {
+    if (l.parts.join('') !== VERSE) console.error('拆分與經文不符：' + l.name);
+  });
+
+  function $(id) { return document.getElementById(id); }
+  var el = {
+    main: $('game'), levels: $('levels'), time: $('time'), best: $('best'),
+    room: $('room'), answer: $('answer'), count: $('count'),
+    pool: $('pool'), poolWrap: $('poolWrap'), msg: $('msg'),
+    undo: $('undo'), restart: $('restart'),
+    done: $('done'), doneTime: $('doneTime'), doneNote: $('doneNote'),
+    again: $('again'), next: $('next'),
+    speak: $('speak'), voice: $('voice'), speakNote: $('speakNote')
+  };
+
+  var S = { li: 0, target: [], pieces: [], pool: [], placed: [], mistakes: 0, startAt: null, finished: false, tick: null };
+
+  function pad(n) { return n < 10 ? '0' + n : String(n); }
+  function fmt(ms) {
+    var t = Math.floor(ms / 100);
+    return pad(Math.floor(t / 600)) + ':' + pad(Math.floor((t % 600) / 10)) + '.' + (t % 10);
+  }
+
+  function getBest(l) {
+    try {
+      var v = localStorage.getItem(KEY + 'best-' + LEVELS[l].id);
+      if (v === null) return null;
+      var n = Number(v);
+      return isFinite(n) ? n : null;
+    } catch (e) { return null; }
+  }
+  function setBest(l, ms) { try { localStorage.setItem(KEY + 'best-' + LEVELS[l].id, String(ms)); } catch (e) {} }
+  function updateBest() {
+    var b = getBest(S.li);
+    el.best.textContent = b === null ? '最佳 —' : '最佳 ' + fmt(b);
+  }
+
+  function shuffled(n, texts) {
+    var ids = [], i, tries = 0;
+    for (i = 0; i < n; i++) ids.push(i);
+    do {
+      for (i = n - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = ids[i]; ids[i] = ids[j]; ids[j] = tmp;
+      }
+      tries++;
+    } while (tries < 20 && ids.every(function (id, k) { return texts[id] === texts[k]; }));
+    return ids;
+  }
+
+  function chip(text) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = text;
+    return b;
+  }
+
+  function startTimer() {
+    S.startAt = performance.now();
+    S.tick = setInterval(function () { el.time.textContent = fmt(performance.now() - S.startAt); }, 100);
+  }
+
+  function newGame(li) {
+    clearInterval(S.tick);
+    var target = LEVELS[li].parts;
+    S = {
+      li: li,
+      target: target,
+      pieces: target.map(function (t, i) { return { id: i, text: t }; }),
+      pool: shuffled(target.length, target),
+      placed: [],
+      mistakes: 0,
+      startAt: null,
+      finished: false,
+      tick: null
+    };
+    el.time.textContent = '00:00.0';
+    el.msg.textContent = '';
+    el.done.hidden = true;
+    el.poolWrap.hidden = false;
+    updateBest();
+    render();
+  }
+
+  function updateCount() {
+    el.count.textContent = S.placed.length + ' / ' + S.pieces.length + ' · 失誤 ' + S.mistakes;
+  }
+
+  function render() {
+    var n = S.pieces.length;
+    el.main.dataset.level = LEVELS[S.li].id;
+    Array.prototype.forEach.call(el.levels.children, function (b, i) {
+      b.setAttribute('aria-checked', String(i === S.li));
+    });
+
+    el.answer.replaceChildren();
+    if (!S.placed.length) {
+      var p = document.createElement('p');
+      p.className = 'empty';
+      p.textContent = '點下方字塊，依經文順序放進來。放錯位置的不會放入。';
+      el.answer.append(p);
+    }
+    S.placed.forEach(function (id) {
+      var b = chip(S.pieces[id].text);
+      b.disabled = true;
+      el.answer.append(b);
+    });
+
+    el.pool.replaceChildren();
+    S.pool.forEach(function (id, pos) {
+      var b = chip(S.pieces[id].text);
+      b.dataset.id = id;
+      b.dataset.pos = pos;
+      if (S.placed.indexOf(id) !== -1) {
+        b.classList.add('ghost');
+        b.disabled = true;
+        b.tabIndex = -1;
+        b.setAttribute('aria-hidden', 'true');
+      }
+      el.pool.append(b);
+    });
+
+    el.room.style.setProperty('--lit', S.finished ? 1 : S.placed.length / n);
+    updateCount();
+    el.undo.disabled = !S.placed.length || S.finished;
+  }
+
+  function place(id, pos, kb, btn) {
+    if (S.startAt === null) startTimer();
+    if (S.pieces[id].text !== S.target[S.placed.length]) {
+      S.mistakes++;
+      updateCount();
+      el.msg.textContent = '這塊不是下一個位置，沒有放入。';
+      btn.classList.remove('reject');
+      void btn.offsetWidth;
+      btn.classList.add('reject');
+      setTimeout(function () { btn.classList.remove('reject'); }, 500);
+      return;
+    }
+    S.placed.push(id);
+    el.msg.textContent = '';
+    render();
+    if (S.placed.length === S.pieces.length) { finish(); return; }
+    if (kb) {
+      var btns = Array.prototype.slice.call(el.pool.querySelectorAll('button.chip:not(.ghost)'));
+      var nxt = btns.filter(function (b) { return Number(b.dataset.pos) > pos; })[0] || btns[btns.length - 1];
+      if (nxt) nxt.focus();
+    }
+  }
+
+  function finish() {
+    clearInterval(S.tick);
+    S.finished = true;
+    var ms = performance.now() - S.startAt;
+    var prev = getBest(S.li);
+    var note;
+    if (prev === null) {
+      note = '第一次完成，已記錄為最佳時間。';
+      setBest(S.li, ms);
+    } else if (ms < prev) {
+      note = '新紀錄！比之前快 ' + ((prev - ms) / 1000).toFixed(1) + ' 秒。';
+      setBest(S.li, ms);
+    } else {
+      note = '最佳時間 ' + fmt(prev) + '，再挑戰一次吧。';
+    }
+    el.time.textContent = fmt(ms);
+    el.doneTime.textContent = fmt(ms);
+    el.doneNote.textContent = note + ' 失誤 ' + S.mistakes + ' 次。';
+    el.poolWrap.hidden = true;
+    el.done.hidden = false;
+    var hasNext = S.li < LEVELS.length - 1;
+    el.next.hidden = !hasNext;
+    if (hasNext) el.next.textContent = '挑戰「' + LEVELS[S.li + 1].name + '」';
+    updateBest();
+    render();
+    el.done.scrollIntoView({ block: 'nearest' });
+  }
+
+  LEVELS.forEach(function (l, i) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'level';
+    b.setAttribute('role', 'radio');
+    b.innerHTML = '<span class="lv-name">' + l.name + '</span><span class="lv-n">' + l.parts.length + ' 塊</span>';
+    b.addEventListener('click', function () { if (i !== S.li) newGame(i); });
+    el.levels.append(b);
+  });
+
+  el.pool.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-id]');
+    if (!b || b.disabled || S.finished) return;
+    place(Number(b.dataset.id), Number(b.dataset.pos), e.detail === 0, b);
+  });
+  el.undo.addEventListener('click', function () {
+    if (S.finished || !S.placed.length) return;
+    S.placed.pop();
+    el.msg.textContent = '';
+    render();
+  });
+  el.restart.addEventListener('click', function () { newGame(S.li); });
+  el.again.addEventListener('click', function () { newGame(S.li); });
+  el.next.addEventListener('click', function () { newGame(S.li + 1); window.scrollTo(0, 0); });
+
+  /* 朗讀經文：使用瀏覽器內建語音，優先選台灣中文女聲 */
+  var tts = ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) ? window.speechSynthesis : null;
+  var zhVoices = [];
+  var femaleFound = false;
+  var reading = false;
+  var speakId = 0;
+
+  function isFemaleName(n) {
+    return /hanhan|hsiaochen|hsiaoyu|mei-?jia|yating|sin-?ji|female|女/i.test(n);
+  }
+
+  function loadVoices() {
+    var all = tts.getVoices() || [];
+    var tw = all.filter(function (v) { return /^zh[-_](tw|hant[-_]tw)/i.test(v.lang); });
+    var list = tw.length ? tw : all.filter(function (v) { return /^zh/i.test(v.lang); });
+    list.sort(function (a, b) { return Number(isFemaleName(b.name)) - Number(isFemaleName(a.name)); });
+    zhVoices = list;
+    femaleFound = list.some(function (v) { return isFemaleName(v.name); });
+    var saved = null;
+    try { saved = localStorage.getItem(KEY + 'voice'); } catch (e) {}
+    el.voice.replaceChildren();
+    list.forEach(function (v) {
+      var o = document.createElement('option');
+      o.value = v.voiceURI;
+      o.textContent = v.name + '（' + v.lang + '）';
+      if (saved && saved === v.voiceURI) o.selected = true;
+      el.voice.append(o);
+    });
+    el.voice.hidden = list.length < 2;
+  }
+
+  function pickVoice() {
+    var uri = el.voice.value;
+    for (var i = 0; i < zhVoices.length; i++) {
+      if (zhVoices[i].voiceURI === uri) return zhVoices[i];
+    }
+    return zhVoices[0] || null;
+  }
+
+  function setSpeaking(on) {
+    reading = on;
+    el.speak.setAttribute('aria-pressed', String(on));
+    el.speak.textContent = on ? '停止朗讀' : '聽一遍經文';
+  }
+
+  function toggleSpeak() {
+    if (reading) {
+      speakId++;
+      tts.cancel();
+      setSpeaking(false);
+      return;
+    }
+    var id = ++speakId;
+    var u = new SpeechSynthesisUtterance(VERSE + ' ' + REF_SPOKEN);
+    var v = pickVoice();
+    u.lang = v ? v.lang : 'zh-TW';
+    if (v) u.voice = v;
+    u.rate = 0.9;
+    u.pitch = femaleFound ? 1 : 1.3;
+    u.onend = function () { if (id === speakId) setSpeaking(false); };
+    u.onerror = function (ev) {
+      if (id !== speakId) return;
+      setSpeaking(false);
+      if (ev.error && ev.error !== 'canceled' && ev.error !== 'interrupted') {
+        el.speakNote.textContent = '朗讀失敗，這台裝置可能沒有中文語音。';
+        el.speakNote.hidden = false;
+      }
+    };
+    if (zhVoices.length && !femaleFound) {
+      el.speakNote.textContent = '這台裝置沒有找到台灣女聲，已用較高的音調朗讀。可用旁邊的選單換聲音。';
+      el.speakNote.hidden = false;
+    } else {
+      el.speakNote.hidden = true;
+    }
+    setSpeaking(true);
+    tts.speak(u);
+  }
+
+  if (!tts) {
+    el.speak.disabled = true;
+    el.speakNote.textContent = '這個瀏覽器不支援朗讀。';
+    el.speakNote.hidden = false;
+  } else {
+    loadVoices();
+    if (tts.onvoiceschanged !== undefined) tts.onvoiceschanged = loadVoices;
+    el.speak.addEventListener('click', toggleSpeak);
+    el.voice.addEventListener('change', function () {
+      try { localStorage.setItem(KEY + 'voice', el.voice.value); } catch (e) {}
+    });
+  }
+
+  newGame(0);
+})();
+</script>
+</body>
+</html>
